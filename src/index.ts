@@ -1,20 +1,16 @@
-import { promises } from "node:fs";
 import { EventEmitter } from "node:events";
-import path from "node:path";
 import * as frida from "frida";
 import WebSocket, { WebSocketServer } from "ws";
 
 import { platform } from "./platform";
 import { parse_cli_options, CliOptions } from "./cli";
 import { create_logger, Logger } from "./logger";
+import { load_resources, HookConfig } from "./resources";
 
 const codex = require("./third-party/RemoteDebugCodex.js");
 const messageProto = require("./third-party/WARemoteDebugProtobuf.js");
 
 class DebugMessageEmitter extends EventEmitter {}
-
-// the platform hook script owns the config schema, see frida/hook/common/config.ts
-type HookConfig = { Version: number } & Record<string, unknown>;
 
 const debugMessageEmitter = new DebugMessageEmitter();
 
@@ -144,21 +140,10 @@ const proxyServer = (options: CliOptions, logger: Logger): WebSocketServer => {
 
 const autoDetectConfig = async (
     session: frida.Session,
-    projectRoot: string,
+    detectorContent: string | undefined,
     wmpfVersion: number,
 ): Promise<HookConfig> => {
-    let detectorContent: string;
-    try {
-        detectorContent = (
-            await promises.readFile(
-                path.join(
-                    projectRoot,
-                    "frida/autodetect",
-                    `${process.platform}.js`,
-                ),
-            )
-        ).toString();
-    } catch (e) {
+    if (detectorContent === undefined) {
         throw new Error("[frida] auto-detect script not found");
     }
 
@@ -208,55 +193,26 @@ const fridaServer = async (options: CliOptions, logger: Logger): Promise<frida.S
     // attach to process
     const session = await localDevice.attach(wmpfPid);
 
-    const projectRoot = path.join(
-        path.dirname(
-            (require.main && require.main.filename) ||
-                (process.mainModule && process.mainModule.filename) ||
-                process.cwd(),
-        ),
-        "..",
-    );
+    const resources = await load_resources();
 
     let config: HookConfig;
     if (options.autoDetect) {
         logger.info(`[frida] auto-detecting hook offsets...`);
-        config = await autoDetectConfig(session, projectRoot, wmpfVersion);
+        config = await autoDetectConfig(
+            session,
+            resources.autodetect,
+            wmpfVersion,
+        );
         logger.info(`[frida] detected hook offsets: ${JSON.stringify(config)}`);
     } else {
-        try {
-            config = JSON.parse(
-                (
-                    await promises.readFile(
-                        path.join(
-                            projectRoot,
-                            `frida/config/${process.platform}`,
-                            `addresses.${wmpfVersion}.json`,
-                        ),
-                    )
-                ).toString(),
-            );
-        } catch (e) {
+        config = resources.configs[wmpfVersion];
+        if (config === undefined) {
             throw new Error(`[frida] version config not found: ${wmpfVersion}`);
         }
     }
 
-    // bundle the hook script of the current platform
-    let scriptContent: string;
-    try {
-        scriptContent = await new frida.Compiler().build(
-            path.join(projectRoot, "frida/hook", `${process.platform}.ts`),
-            {
-                projectRoot,
-                typeCheck: frida.TypeCheckMode.None,
-                sourceMaps: frida.SourceMaps.Omitted,
-            },
-        );
-    } catch (e) {
-        throw new Error(`[frida] unable to build hook script: ${e}`);
-    }
-
     // load script
-    const script = await session.createScript(scriptContent);
+    const script = await session.createScript(resources.hook);
     script.message.connect((message: frida.Message) => {
         if (message.type === "error") {
             logger.error("[frida client]", message);

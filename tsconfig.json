@@ -9,6 +9,6 @@
     "allowJs": false,
     "strict": true
   },
-  "include": ["src"],
+  "include": ["src", "scripts"],
   "exclude": ["node_modules/*", "src/third-party/*"]
 }

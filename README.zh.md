@@ -141,6 +141,24 @@ npx tsx src/index.ts
 
 **第 4 步** 打开浏览器，访问 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` 即可。你也可以将 CDP 端口（在例子中为 62000）修改到任意其他端口。相关代码定义在 `src/index.ts` 中
 
+## 预编译版本
+
+如果不想配置 node.js 环境，可以在 [releases](https://github.com/evi0s/WMPFDebugger/releases) 页面下载打包好的单可执行文件，支持 Windows (x64)、Linux (x64) 和 macOS (arm64)。下载并解压对应平台的文件，直接运行即可代替第 1 步和第 2 步：
+
+```bash
+./wmpfdebugger
+```
+
+可执行文件的参数与 `src/index.ts` 一致，支持的 WMPF 版本与其构建时的 commit 一致。
+
+在 macOS 上，需要先移除下载文件的隔离属性：
+
+```bash
+xattr -d com.apple.quarantine ./wmpfdebugger
+```
+
+如需自行构建当前平台的可执行文件，运行 `yarn build`，产物在 `dist` 目录中。
+
 ## 截图
 
 ![Console in DevTools](screenshots/console.png)

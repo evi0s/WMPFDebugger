@@ -147,6 +147,24 @@ npx tsx src/index.ts
 
 **Step 4.** Open your chromium-based browsers, navigate to `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` and profit. You can change the CDP port `CDP_PORT` (62000 in this example) in `src/index.ts` to any port you like.
 
+## Prebuilt Binaries
+
+If you do not want to set up node.js, single executables for Windows (x64), Linux (x64) and macOS (arm64) are available on the [releases](https://github.com/evi0s/WMPFDebugger/releases) page. Download and extract the one for your platform, and run it in place of steps 1 and 2:
+
+```bash
+./wmpfdebugger
+```
+
+The executable accepts the same options as `src/index.ts`, and supports the same WMPF versions as the commit it was built from.
+
+On macOS, remove the quarantine attribute of the downloaded executable first:
+
+```bash
+xattr -d com.apple.quarantine ./wmpfdebugger
+```
+
+To build the executable of your platform on your own, run `yarn build` and find it in `dist`.
+
 ## Screenshots
 
 ![Console in DevTools](screenshots/console.png)

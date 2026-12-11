@@ -1,3 +1,5 @@
+import path from "node:path";
+import { isSea } from "node:sea";
 import { parseArgs } from "node:util";
 
 type CliOptions = {
@@ -15,7 +17,10 @@ const DEBUG_PORT = 9421;
 const CDP_PORT = 62000;
 
 const print_help = () => {
-    console.log(`Usage: npx tsx src/index.ts [options]
+    const command = isSea()
+        ? path.basename(process.execPath)
+        : "npx tsx src/index.ts";
+    console.log(`Usage: ${command} [options]
 
 Options:
   --debug-port <port>  Remote debug server port (default: ${DEBUG_PORT})

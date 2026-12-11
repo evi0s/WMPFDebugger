@@ -5,7 +5,8 @@
   "license": "GPL-2.0-only",
   "author": "evi0s",
   "scripts": {
-    "typecheck": "tsc -p . && tsc -p frida"
+    "typecheck": "tsc -p . && tsc -p frida",
+    "build": "tsx scripts/build.ts"
   },
   "dependencies": {
     "frida": "^17.18.0",
@@ -16,6 +17,8 @@
     "@types/frida-gum": "^19.14.0",
     "@types/node": "^24.5.2",
     "@types/ws": "^8.18.1",
+    "esbuild": "^0.28.2",
+    "postject": "^1.0.0-alpha.6",
     "tsx": "^4.23.15",
     "typescript": "^5.9.2"
   }
