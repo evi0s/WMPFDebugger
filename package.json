@@ -4,12 +4,16 @@
   "main": "src/index.ts",
   "license": "GPL-2.0-only",
   "author": "evi0s",
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p frida"
+  },
   "dependencies": {
     "frida": "^17.18.0",
     "protobufjs": "^7.5.4",
     "ws": "^8.18.3"
   },
   "devDependencies": {
+    "@types/frida-gum": "^19.14.0",
     "@types/node": "^24.5.2",
     "@types/ws": "^8.18.1",
     "tsx": "^4.23.15",

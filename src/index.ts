@@ -13,22 +13,8 @@ const messageProto = require("./third-party/WARemoteDebugProtobuf.js");
 
 class DebugMessageEmitter extends EventEmitter {}
 
-type StructOffsetConfig = {
-    LaunchConfigOffsets: number[];
-    RemoteDebugConfigOffsets: number[];
-    SceneOffset: number;
-    WebSocketURLStringOffset: number;
-    RemoteDebugModeOffset: number;
-}
-
-type HookConfig = {
-    Version: number;
-    LoadStartHookOffset: string;
-    CDPFilterHookOffset: string;
-    CastToJsonHookOffset?: string;
-    SceneOffsets?: number[];
-    MiniAppConfigStructOffsets?: StructOffsetConfig;
-};
+// the platform hook script owns the config schema, see frida/hook/common/config.ts
+type HookConfig = { Version: number } & Record<string, unknown>;
 
 const debugMessageEmitter = new DebugMessageEmitter();
 
@@ -222,7 +208,6 @@ const fridaServer = async (options: CliOptions, logger: Logger): Promise<frida.S
     // attach to process
     const session = await localDevice.attach(wmpfPid);
 
-    // find hook script
     const projectRoot = path.join(
         path.dirname(
             (require.main && require.main.filename) ||
@@ -231,46 +216,47 @@ const fridaServer = async (options: CliOptions, logger: Logger): Promise<frida.S
         ),
         "..",
     );
-    let scriptContent: string | null = null;
-    try {
-        scriptContent = (
-            await promises.readFile(path.join(projectRoot, "frida/hook.js"))
-        ).toString();
-    } catch (e) {
-        throw new Error("[frida] hook script not found");
-    }
 
-    let configContent: string | null = null;
+    let config: HookConfig;
     if (options.autoDetect) {
         logger.info(`[frida] auto-detecting hook offsets...`);
-        const config = await autoDetectConfig(session, projectRoot, wmpfVersion);
-        configContent = JSON.stringify(config);
-        logger.info(`[frida] detected hook offsets: ${configContent}`);
+        config = await autoDetectConfig(session, projectRoot, wmpfVersion);
+        logger.info(`[frida] detected hook offsets: ${JSON.stringify(config)}`);
     } else {
         try {
-            configContent = (
-                await promises.readFile(
-                    path.join(
-                        projectRoot,
-                        `frida/config/${process.platform}`,
-                        `addresses.${wmpfVersion}.json`,
-                    ),
-                )
-            ).toString();
-            configContent = JSON.stringify(JSON.parse(configContent));
+            config = JSON.parse(
+                (
+                    await promises.readFile(
+                        path.join(
+                            projectRoot,
+                            `frida/config/${process.platform}`,
+                            `addresses.${wmpfVersion}.json`,
+                        ),
+                    )
+                ).toString(),
+            );
         } catch (e) {
             throw new Error(`[frida] version config not found: ${wmpfVersion}`);
         }
     }
 
-    if (scriptContent === null || configContent === null) {
-        throw new Error("[frida] unable to find hook script");
+    // bundle the hook script of the current platform
+    let scriptContent: string;
+    try {
+        scriptContent = await new frida.Compiler().build(
+            path.join(projectRoot, "frida/hook", `${process.platform}.ts`),
+            {
+                projectRoot,
+                typeCheck: frida.TypeCheckMode.None,
+                sourceMaps: frida.SourceMaps.Omitted,
+            },
+        );
+    } catch (e) {
+        throw new Error(`[frida] unable to build hook script: ${e}`);
     }
 
     // load script
-    const script = await session.createScript(
-        scriptContent.replace("@@CONFIG@@", configContent),
-    );
+    const script = await session.createScript(scriptContent);
     script.message.connect((message: frida.Message) => {
         if (message.type === "error") {
             logger.error("[frida client]", message);
@@ -280,6 +266,7 @@ const fridaServer = async (options: CliOptions, logger: Logger): Promise<frida.S
         logger.frida_debug("[frida client]", message.payload);
     });
     await script.load();
+    await script.exports.install(config, { debugPort: options.debugPort });
     logger.info(
         `[frida] script loaded, WMPF version: ${wmpfVersion}, pid: ${wmpfPid}`,
     );

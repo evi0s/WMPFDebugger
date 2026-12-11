@@ -197,6 +197,11 @@
   resolved "https://registry.yarnpkg.com/@protobufjs/utf8/-/utf8-1.1.0.tgz#a777360b5b39a1a2e5106f8e858f2fd2d060c570"
   integrity sha512-Vvn3zZrhQZkkBE8LSuW3em98c0FwgO4nxzv6OdSxPKJIEKY2bGbHn+mhGIPerzI4twdxaP8/0+06HBpwf345Lw==
 
+"@types/frida-gum@^19.14.0":
+  version "19.14.0"
+  resolved "https://registry.yarnpkg.com/@types/frida-gum/-/frida-gum-19.14.0.tgz#8cdd9a7e66fbcad8155d05a38e9101189324a2e8"
+  integrity sha512-K3fcLtu9tTQztnvXyEQUGqiMZO9Pnopvxn0FB5233SVmDLqkz9Sh+/ETkk/L3F0r5Y5xDz/+0rB4OkC+E1Aszg==
+
 "@types/node@*", "@types/node@>=13.7.0", "@types/node@^24.5.2":
   version "24.5.2"
   resolved "https://registry.yarnpkg.com/@types/node/-/node-24.5.2.tgz#52ceb83f50fe0fcfdfbd2a9fab6db2e9e7ef6446"
