@@ -1,5 +1,10 @@
 import { HookConfig, HookOptions } from "./config";
-import { readPointerChain, writeStdString } from "./memory";
+import {
+    readPointerChain,
+    readStdString,
+    writeStdString,
+    writeStdStringShort,
+} from "./memory";
 
 // 1000: from issue #83 <-- will crash the process
 // 1007: from issue #80
@@ -34,11 +39,70 @@ const patchScene = (miniappScenePtr: NativePointer) => {
     return true;
 };
 
+// logic is inlined in AppletIndexContainer::OnLoadStart (darwin >= 270416):
+//   owner = *(this + OwnerOffset)
+//   cfg   = *(*(owner + LaunchConfigOffsets[0]) + LaunchConfigOffsets[1])
+//   if (debug && cfg->mode == 1 && cfg->scene == 1101 && !cfg->str440.empty())
+//       StartRemoteDebug(...)   // connects to std::string @ owner + WebSocketURLStringOffset
+const patchAppletConfig = (
+    indexContainer: NativePointer,
+    offsets: NonNullable<HookConfig["AppletStructOffsets"]>,
+    options: HookOptions,
+) => {
+    const ownerPtr = indexContainer.add(offsets.OwnerOffset).readPointer();
+    const launchConfigPtr = readPointerChain(
+        ownerPtr,
+        offsets.LaunchConfigOffsets,
+    );
+    if (launchConfigPtr.isNull()) {
+        send("[hook] launch config is null, skipping");
+        return;
+    }
+
+    if (offsets.DebugStringOffset !== undefined) {
+        const debugStr = readStdString(
+            launchConfigPtr.add(offsets.DebugStringOffset),
+        );
+        send(
+            `[hook] launch config string@${offsets.DebugStringOffset}: ` +
+                JSON.stringify(debugStr),
+        );
+    }
+    const miniappScenePtr = launchConfigPtr.add(offsets.SceneOffset);
+    if (!patchScene(miniappScenePtr)) {
+        send(
+            `[hook] scene ${miniappScenePtr.readInt()} not in whitelist, skipping`,
+        );
+        return;
+    }
+
+    const websocketUrl = `ws://localhost:${options.debugPort}`;
+    const websocketUrlStringPtr = ownerPtr.add(
+        offsets.WebSocketURLStringOffset,
+    );
+    send(
+        `[hook] websocket url: ` +
+            `${JSON.stringify(readStdString(websocketUrlStringPtr))} -> ${websocketUrl}`,
+    );
+    writeStdStringShort(websocketUrlStringPtr, websocketUrl);
+
+    const remoteDebugModePtr = launchConfigPtr.add(
+        offsets.RemoteDebugModeOffset,
+    );
+    send(`[hook] remote debug mode: ${remoteDebugModePtr.readInt()} -> 1`);
+    remoteDebugModePtr.writeInt(1);
+};
+
 const patchMiniAppConfig = (
     indexContainer: NativePointer,
     config: HookConfig,
     options: HookOptions,
 ) => {
+    if (config.AppletStructOffsets) {
+        patchAppletConfig(indexContainer, config.AppletStructOffsets, options);
+        return;
+    }
+
     // legacy scene config
     if (config.SceneOffsets) {
         const offsets = config.SceneOffsets;

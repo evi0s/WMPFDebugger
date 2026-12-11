@@ -106,7 +106,9 @@ To debug web pages of WeChat embedded browser, please refer to [EXTENSION.md](EX
 
 **Version histories:**
 
-* 269136 (latest)
+* 270627 (latest)
+* 270416
+* 269136
 
 
 To check WMPF version on macOS:

@@ -1,0 +1,14 @@
+{
+    "Version": 270416,
+    "LoadStartHookOffset": "0x57DE634",
+    "CDPFilterHookOffset": "0x93CAAD0",
+    "CBORToJSONOffset": "0x76A0200",
+    "AppletStructOffsets": {
+        "OwnerOffset": 56,
+        "LaunchConfigOffsets": [1552, 16],
+        "SceneOffset": 480,
+        "RemoteDebugModeOffset": 748,
+        "WebSocketURLStringOffset": 664,
+        "DebugStringOffset": 440
+    }
+}
