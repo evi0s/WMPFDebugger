@@ -12,18 +12,21 @@
 **支持的 WMPF 版本：**
 
 * **自动检测** (Beta 测试)
-* 25715 (最新)
+* 26540 (最新, credit @xmexg)
+* 26073 - 26535 (PR #311, credit @xmexg)
+* 25715
 * 25710 (credit @sundaqiang)
+* 25707 (credit @xmexg)
 * 25558 (credit @potacotion, @bingkxu)
-* 25510 (credit @potacotion)
-* 25459 (credit @1147529365)
-* 25364 (credit @lyratu)
 
 
 <details>
 
 <summary>更早版本</summary>
 
+* 25510 (credit @potacotion)
+* 25459 (credit @1147529365)
+* 25364 (credit @lyratu)
 * 25297 (credit @Yinuo0602, @82539474)
 * 25268 (credit @RuntimeBroker)
 * 20089 (credit @lovejiuwu)

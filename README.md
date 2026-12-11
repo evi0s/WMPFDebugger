@@ -14,17 +14,20 @@ This debugger (tweak) exploits Remote Debug feature provided by wechatdevtools a
 **Version histories:**
 
 * **auto-detect** (beta)
-* 25715 (latest)
+* 26540 (latest, credit @xmexg)
+* 26073 - 26535 (PR #311, credit @xmexg)
+* 25715
 * 25710 (credit @sundaqiang)
+* 25707 (credit @xmexg)
 * 25558 (credit @potacotion, @bingkxu)
-* 25510 (credit @potacotion)
-* 25459 (credit @1147529365)
-* 25364 (credit @lyratu)
 
 <details>
 
 <summary>Older versions</summary>
 
+* 25510 (credit @potacotion)
+* 25459 (credit @1147529365)
+* 25364 (credit @lyratu)
 * 25297 (credit @Yinuo0602, @82539474)
 * 25268 (credit @RuntimeBroker)
 * 20089 (credit @lovejiuwu)
