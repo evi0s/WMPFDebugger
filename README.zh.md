@@ -135,11 +135,21 @@ yarn
 npx tsx src/index.ts
 ```
 
-> 注意: 在这个步骤之后，你需要先启动小程序（第三步），再打开开发者工具（第四步）。如果操作顺序反了你可能需要从重新第二步开始
-
 **第 3 步** 打开任意你想调试的小程序
 
-**第 4 步** 打开浏览器，访问 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` 即可。你也可以将 CDP 端口（在例子中为 62000）修改到任意其他端口。相关代码定义在 `src/index.ts` 中
+**第 4 步** 打开浏览器，访问 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` 即可。你也可以用 `--cdp-port` 将 CDP 端口（在例子中为 62000）修改到任意其他端口
+
+如果同时运行了多个小程序，上面的链接打开的是最后启动的那个。每个小程序也有自己的链接 `ws=127.0.0.1:62000/<appid>`，小程序连接时会打印在日志中
+
+## 插件
+
+调试器可以通过插件扩展，例如让脚本或 AI Agent 操作小程序。安装到 `~/.wmpfdebugger/plugins` 的插件会被自动加载：
+
+```bash
+npm install --prefix ~/.wmpfdebugger/plugins <plugin>
+```
+
+官方插件在 [WMPFDebugger-Plugins](https://github.com/evi0s/WMPFDebugger-Plugins) 仓库中维护。详细说明以及如何编写插件，参见 [PLUGIN.zh.md](PLUGIN.zh.md)
 
 ## 预编译版本
 

@@ -2,6 +2,7 @@
   "compilerOptions": {
     "target": "es2020",
     "lib": ["es2020", "ES2021.String"],
+    "module": "commonjs",
     "moduleResolution": "Node",
     "types": ["node"],
     "noEmit": true,

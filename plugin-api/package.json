@@ -1,0 +1,17 @@
+{
+  "name": "@wmpfdebugger/plugin-api",
+  "version": "1.0.0",
+  "description": "Type definitions of the WMPFDebugger plugin API",
+  "types": "index.d.ts",
+  "files": ["index.d.ts"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "GPL-2.0-only",
+  "author": "evi0s",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/evi0s/WMPFDebugger.git",
+    "directory": "plugin-api"
+  }
+}

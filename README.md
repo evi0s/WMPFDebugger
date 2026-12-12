@@ -141,11 +141,21 @@ yarn
 npx tsx src/index.ts
 ```
 
-> Note: After this step, you need to launch the miniapp BEFORE launching the devtools, otherwise you will probably need to kill the server and redo the steps 2 to 4 again.
-
 **Step 3.** Launch any miniapp you would like to debug.
 
-**Step 4.** Open your chromium-based browsers, navigate to `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` and profit. You can change the CDP port `CDP_PORT` (62000 in this example) in `src/index.ts` to any port you like.
+**Step 4.** Open your chromium-based browsers, navigate to `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` and profit. You can change the CDP port (62000 in this example) with `--cdp-port`.
+
+If more than one miniapp is running, this link opens the one that was launched last. Every miniapp also has a link of its own, `ws=127.0.0.1:62000/<appid>`, which is printed when the miniapp connects.
+
+## Plugins
+
+The debugger can be extended with plugins, e.g. to drive miniapps from scripts or AI agents. Plugins installed in `~/.wmpfdebugger/plugins` are loaded automatically:
+
+```bash
+npm install --prefix ~/.wmpfdebugger/plugins <plugin>
+```
+
+Official plugins are maintained in [WMPFDebugger-Plugins](https://github.com/evi0s/WMPFDebugger-Plugins). See [PLUGIN.md](PLUGIN.md) for the details, and for how to write one.
 
 ## Prebuilt Binaries
 

@@ -8,20 +8,21 @@ type Logger = {
 };
 
 const create_logger = (options: CliOptions): Logger => ({
+    // everything goes to stderr, stdout belongs to the plugins
     info: (...messages) => {
-        console.log(...messages);
+        console.error(...messages);
     },
     error: (...messages) => {
         console.error(...messages);
     },
     main_debug: (...messages) => {
         if (options.debugMain) {
-            console.log(...messages);
+            console.error(...messages);
         }
     },
     frida_debug: (...messages) => {
         if (options.debugFrida) {
-            console.log(...messages);
+            console.error(...messages);
         }
     },
 });
