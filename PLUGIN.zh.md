@@ -19,6 +19,14 @@ npm install --prefix ~/.wmpfdebugger/plugins <plugin>
 npm uninstall --prefix ~/.wmpfdebugger/plugins <plugin>
 ```
 
+`<plugin>` 可以是任何 npm 能安装的东西：包名、git 仓库或本地目录。其他包管理器也可以使用，只要它在该目录中维护 `package.json` 和 `node_modules`（Yarn Plug'n'Play 不行）：
+
+```bash
+npm install --prefix ~/.wmpfdebugger/plugins github:<user>/<repo>
+npm install --prefix ~/.wmpfdebugger/plugins /path/to/plugin
+yarn --cwd ~/.wmpfdebugger/plugins add <plugin>
+```
+
 | | |
 |---|---|
 | `--plugin <plugin>` | 额外加载一个插件：`.js` / `.mjs` / `.ts` 文件、包目录，或者当前目录或 `~/.wmpfdebugger/plugins` 中的包。可重复指定 |
@@ -97,6 +105,7 @@ npx tsx src/index.ts --plugin ./hello.ts
 * 发布到 npm，CommonJS 或 ES module 均可，包入口的默认导出为插件对象。插件不需要、也无法在运行时依赖调试器：`@wmpfdebugger/plugin-api` 只包含类型（放在 `devDependencies` 中）
 * 将包命名为 `wmpfdebugger-plugin-<name>`（或 `@<你>/wmpfdebugger-plugin-<name>`）。`@wmpfdebugger` scope 保留给官方插件。插件使用什么许可证由你自己决定
 * 如果希望插件被收录，请向 [WMPFDebugger-Plugins](https://github.com/evi0s/WMPFDebugger-Plugins) 提交 PR，将它加入列表。插件本身保留在你自己的仓库中。对官方插件的修复和改进也欢迎提交到该仓库
+* 插件也可以不经过 npm，直接从它的 git 仓库安装。这要求仓库的根目录就是这个包，并且 `main` 指向的 JavaScript 文件已提交到仓库中
 * 预编译版本是 node.js 单可执行文件：插件可以使用 node.js 的全部功能，其依赖照常从自己的 `node_modules` 中解析。原生模块（native addon）需要与该可执行文件的 node.js 版本匹配
 * 源码运行（`tsx`）可以直接加载 TypeScript 文件。预编译版本只会剥离类型，因此请发布 JavaScript
 

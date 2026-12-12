@@ -19,6 +19,14 @@ npm install --prefix ~/.wmpfdebugger/plugins <plugin>
 npm uninstall --prefix ~/.wmpfdebugger/plugins <plugin>
 ```
 
+`<plugin>` is anything npm can install: a package name, a git repository or a local folder. Other package managers work as well, as long as they maintain `package.json` and `node_modules` in that folder (Yarn Plug'n'Play does not):
+
+```bash
+npm install --prefix ~/.wmpfdebugger/plugins github:<user>/<repo>
+npm install --prefix ~/.wmpfdebugger/plugins /path/to/plugin
+yarn --cwd ~/.wmpfdebugger/plugins add <plugin>
+```
+
 | | |
 |---|---|
 | `--plugin <plugin>` | Load one more plugin: a `.js` / `.mjs` / `.ts` file, a package directory, or a package of the current directory or of `~/.wmpfdebugger/plugins`. Repeatable |
@@ -97,6 +105,7 @@ Options are declared in `plugin.options` and have to be named after the plugin: 
 * Publish to npm, CommonJS or ES module, with the plugin object as the default export of the package entry. No runtime dependency on the debugger is needed or possible: `@wmpfdebugger/plugin-api` contains types only (`devDependencies`).
 * Name the package `wmpfdebugger-plugin-<name>` (or `@<you>/wmpfdebugger-plugin-<name>`). The `@wmpfdebugger` scope is reserved for the official plugins. The license of your plugin is your choice.
 * To have your plugin listed, open a pull request that adds it to the list in [WMPFDebugger-Plugins](https://github.com/evi0s/WMPFDebugger-Plugins). The plugin itself stays in your own repository. Fixes and improvements to the official plugins are welcome there as well.
+* A plugin can also be installed straight from its git repository, without npm. For that, the root of the repository has to be the package, and the JavaScript that `main` points to has to be committed.
 * The prebuilt binaries are node.js single executables: a plugin can use everything node.js has, and its own dependencies are resolved from its `node_modules` as usual. Native addons have to match the node.js version of the binary.
 * TypeScript files are loaded directly by the source checkout (`tsx`). The prebuilt binaries only strip types, so ship JavaScript.
 
