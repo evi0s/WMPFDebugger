@@ -3,7 +3,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import type { CdpConnection, CdpError, MiniApp } from "../plugin-api";
 import { CliOptions } from "./cli";
 import { Logger } from "./logger";
-import { DebugServer } from "./miniapp";
+import { DebugServer, listen_failed } from "./miniapp";
 
 // CDP endpoint for DevTools and other external clients
 //
@@ -17,12 +17,15 @@ const start_cdp_proxy = (
     debugServer: DebugServer,
 ): WebSocketServer => {
     const wss = new WebSocketServer({ port: options.cdpPort });
-    logger.info(
-        `[server] proxy server running on ws://localhost:${options.cdpPort}`,
-    );
-    logger.info(
-        `[server] link: devtools://devtools/bundled/inspector.html?ws=127.0.0.1:${options.cdpPort}`,
-    );
+    wss.on("listening", () => {
+        logger.info(
+            `[server] proxy server running on ws://localhost:${options.cdpPort}`,
+        );
+        logger.info(
+            `[server] link: devtools://devtools/bundled/inspector.html?ws=127.0.0.1:${options.cdpPort}`,
+        );
+    });
+    wss.on("error", (error) => listen_failed(logger, options.cdpPort, error));
 
     // the miniapp a client asked for, as soon as it is connected
     const find_miniapp = (key: string, ws: WebSocket) =>

@@ -372,6 +372,20 @@ class DebugMiniApp implements MiniApp {
     }
 }
 
+// a server that cannot have its port: say so, instead of a stack trace
+const listen_failed = (
+    logger: Logger,
+    port: number,
+    error: NodeJS.ErrnoException,
+): never => {
+    logger.error(
+        error.code === "EADDRINUSE"
+            ? `[server] port ${port} is in use: is another WMPFDebugger running?`
+            : `[server] cannot listen on port ${port}: ${error.message}`,
+    );
+    process.exit(1);
+};
+
 type DebugServer = {
     readonly miniapps: readonly MiniApp[];
     onMiniApp: (listener: (miniapp: MiniApp) => void) => Disposable;
@@ -380,10 +394,13 @@ type DebugServer = {
 
 const start_debug_server = (options: CliOptions, logger: Logger): DebugServer => {
     const wss = new WebSocketServer({ port: options.debugPort });
-    logger.info(
-        `[server] debug server running on ws://localhost:${options.debugPort}`,
-    );
-    logger.info(`[server] debug server waiting for miniapp to connect...`);
+    wss.on("listening", () => {
+        logger.info(
+            `[server] debug server running on ws://localhost:${options.debugPort}`,
+        );
+        logger.info(`[server] debug server waiting for miniapp to connect...`);
+    });
+    wss.on("error", (error) => listen_failed(logger, options.debugPort, error));
 
     const miniapps: DebugMiniApp[] = [];
     const connected = new Emitter<MiniApp>((error) => {
@@ -427,4 +444,4 @@ const start_debug_server = (options: CliOptions, logger: Logger): DebugServer =>
     };
 };
 
-export { DebugServer, start_debug_server };
+export { DebugServer, listen_failed, start_debug_server };
