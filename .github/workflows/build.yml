@@ -28,6 +28,7 @@ jobs:
           cache: yarn
       - run: yarn install --frozen-lockfile
       - run: yarn typecheck
+      - run: yarn test
       - run: yarn build
       # loads the embedded frida addon as well
       - run: ./dist/wmpfdebugger --help

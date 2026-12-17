@@ -5,6 +5,7 @@
   "license": "GPL-2.0-only",
   "author": "evi0s",
   "scripts": {
+    "test": "node --import tsx --test tests/cdp-proxy.test.ts",
     "typecheck": "tsc -p . && tsc -p frida",
     "build": "tsx scripts/build.ts"
   },

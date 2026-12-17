@@ -111,6 +111,15 @@ sudo codesign --force --sign - \
 
 ## 调试问题
 
+### Q: 点击小程序按钮或跳转页面后，DevTools 提示 WebSocket 已断开连接
+
+如果终端中同一 AppID 先显示 `#1 ... disconnected`，随后又显示 `#2 ... connected`，说明小程序重新建立了调试连接。使用默认地址或 AppID 地址时，代理会保留 DevTools 连接，最多等待原 AppID **10 秒**，不会切换到其他小程序。数字编号地址只对应原来的实例。
+
+- 看到 `[cdp] reconnected to miniapp`：连接已恢复，Console、Network 等已开启的事件订阅会自动恢复。断线期间的事件无法补回，已发送的脚本不会重新执行。
+- 看到 `miniapp reconnecting`：命令在重连期间被拒绝，未发往新页面。代理只暂存可恢复的主会话订阅及 `Page.getFrameTree` 查询，不会把点击、脚本或旧子会话命令转交给新页面。
+- 如果断线前开启了左侧实时预览，代理会按原尺寸和画质重新请求投屏。看到 `[cdp] screencast resumed` 表示已收到重连后的第一帧。如果微信里显示正常但预览停在白屏，可在 DevTools 工具栏关闭再开启投屏。
+- 看到 `[cdp] timed out reconnecting`：等小程序再次显示 `connected` 后，打开其下方的 `[miniapp] link`。如果终端只显示数字编号、没有 AppID，旧编号不能用于匹配新连接，请直接使用新链接。
+
 ### Q: 打开 `devtools://devtools/bundled/inspector.html?ws=127.0.0.1:62000` 后页面空白
 
 **可能原因及解决方案：**
