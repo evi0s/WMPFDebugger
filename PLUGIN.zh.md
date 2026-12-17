@@ -80,7 +80,8 @@ npx tsx src/index.ts --plugin ./hello.ts
 ### 小程序
 
 * 每个小程序都有自己的调试连接，可以同时连接多个小程序
-* **小程序每次重新加载都会重新连接**，这可能在刚连接上之后就发生。此时旧的 `MiniApp` 会连同它的所有 CDP 连接一起关闭（`closed`、`onClose`），`onMiniAppConnected` 会以一个新的 `MiniApp` 再次被调用，其 `appId` 不变。请按 `MiniApp` 对象保存状态，并预期 `send` 会在小程序断开时 reject。因小程序断开而失败的 `onMiniAppConnected` 不会被当作错误报告
+* **小程序每加载一个页面，都会新建一条调试连接**，并断开原来那条。调试器会处理好这件事：`MiniApp` 还是同一个，它的 CDP 连接连同已经设置好的一切都照常继续。
+* 小程序被关闭后重新打开，则是一个新的小程序。旧的 `MiniApp` 会在运行时离开 3 秒后，连同它的所有 CDP 连接一起关闭（`closed`、`onClose`），`onMiniAppConnected` 会以一个新的 `MiniApp` 被调用，其 `appId` 不变。请按 `MiniApp` 对象保存状态，并预期 `send` 会在小程序断开时 reject。因小程序断开而失败的 `onMiniAppConnected` 不会被当作错误报告
 * `miniapp.target` 是小程序的页面（`AppIndex`）。内置浏览器的其他页面可以通过 `Target.getTargets` 和 `Target.attachToTarget`（`flatten: true`）访问，参见 [EXTENSION.md](EXTENSION.md)
 
 ### CDP 连接

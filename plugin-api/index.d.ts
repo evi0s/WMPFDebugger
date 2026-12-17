@@ -91,8 +91,8 @@ export interface PluginLogger {
  * A miniapp runtime that connected to the debugger.
  *
  * Every miniapp has a debug connection of its own, and several can be
- * connected at the same time. A miniapp may also drop its connection and
- * connect again: that is a new `MiniApp`, with the same `appId`.
+ * connected at the same time. A miniapp that is closed and opened again is
+ * a new `MiniApp`, with the same `appId`.
  */
 export interface MiniApp {
     /** Unique among all miniapps of this debugger process. */

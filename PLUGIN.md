@@ -80,7 +80,8 @@ npx tsx src/index.ts --plugin ./hello.ts
 ### Miniapps
 
 * Every miniapp has a debug connection of its own. Several miniapps can be connected at the same time.
-* **A miniapp reconnects whenever it reloads**, which can happen right after it connected. The old `MiniApp` closes (`closed`, `onClose`) together with all of its CDP connections, and `onMiniAppConnected` is called again with a new `MiniApp` that has the same `appId`. Keep state per `MiniApp` object, and expect `send` to reject when the miniapp leaves. An `onMiniAppConnected` that fails because its miniapp left is not reported as an error.
+* **A miniapp opens a new debug connection whenever it loads a page**, and drops the one it had. The debugger takes care of that: it stays the same `MiniApp`, and its CDP connections go on with everything they have set up.
+* A miniapp that is closed and opened again is a new one. The old `MiniApp` closes (`closed`, `onClose`) together with all of its CDP connections, 3 seconds after its runtime left, and `onMiniAppConnected` is called with a new `MiniApp` that has the same `appId`. Keep state per `MiniApp` object, and expect `send` to reject when the miniapp leaves. An `onMiniAppConnected` that fails because its miniapp left is not reported as an error.
 * `miniapp.target` is the page of the miniapp (`AppIndex`). Other pages of the embedded browser can be reached with `Target.getTargets` and `Target.attachToTarget` (`flatten: true`), see [EXTENSION.md](EXTENSION.md).
 
 ### CDP connections

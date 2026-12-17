@@ -30,6 +30,9 @@ const bufferToHexString = (buffer: ArrayBuffer) => {
 
 const disconnected = () => new Error("miniapp disconnected");
 
+// how long a runtime may take to open its next connection, see `resume`
+const RECONNECT_TIMEOUT = 3000;
+
 // call the listener once when the owner closes, or now if it already has
 const on_close = (
     closed: boolean,
@@ -114,11 +117,15 @@ class DebugConnection implements CdpConnection {
     }
 }
 
-// one debug connection of a miniapp runtime
+// a miniapp runtime, and the debug connection it has at the moment
 //
 // the runtime gives us a single CDP session (the root session) on its page.
 // every client gets a session of its own on the same page instead of sharing
 // that one, so that clients cannot disturb each other
+//
+// the runtime drops its connection and opens a new one whenever it loads a
+// page. The CDP sessions are not affected: commands and events just go on
+// over the new connection, and so do the clients, see `resume`
 class DebugMiniApp implements MiniApp {
     appId: string | undefined;
     target = { targetId: "", type: "", title: "", url: "" };
@@ -135,6 +142,11 @@ class DebugMiniApp implements MiniApp {
     // connections that have to share the root session
     private shared = new Set<DebugConnection>();
     private isolated = true;
+    // none while the runtime is between two connections
+    private ws: WebSocket | undefined;
+    // commands that wait for the next connection
+    private outbox: string[] = [];
+    private leaving: NodeJS.Timeout | undefined;
     private closeEvent: Emitter;
     private onError = (error: unknown) => {
         this.logger.error(`[miniapp] ${this.label} listener error:`, error);
@@ -142,15 +154,53 @@ class DebugMiniApp implements MiniApp {
 
     constructor(
         readonly id: string,
-        private ws: WebSocket,
+        ws: WebSocket,
         private logger: Logger,
     ) {
         this.closeEvent = new Emitter(this.onError);
-        ws.on("message", (message: ArrayBuffer) => this.receive(message));
-        ws.on("error", (err) => {
-            logger.error(`[miniapp] ${this.label} err:`, err);
+        this.attach(ws);
+    }
+
+    // whether there is a connection right now
+    get attached() {
+        return this.ws !== undefined;
+    }
+
+    private attach(ws: WebSocket) {
+        this.ws = ws;
+        // a websocket can change hands, see `resume`
+        ws.on("message", (message: ArrayBuffer) => {
+            if (this.ws === ws) this.receive(message);
         });
-        ws.on("close", () => this.close());
+        ws.on("error", (err) => {
+            if (this.ws === ws) this.logger.error(`[miniapp] ${this.label} err:`, err);
+        });
+        ws.on("close", () => {
+            if (this.ws !== ws) return;
+            // this may be a page that loads: wait for the next connection
+            this.ws = undefined;
+            this.leaving = setTimeout(() => this.close(), RECONNECT_TIMEOUT);
+        });
+    }
+
+    // go on over the connection of `other`, which turned out to be a new
+    // connection of this runtime. Nothing is left of `other`
+    resume(other: DebugMiniApp) {
+        const ws = other.ws;
+        if (this.closed || ws === undefined) return;
+        other.ws = undefined;
+        other.closed = true;
+
+        clearTimeout(this.leaving);
+        const previous = this.ws;
+        this.logger.main_debug(`[miniapp] ${this.label} goes on over a new connection`);
+        this.target = other.target;
+        this.messageCounter = other.messageCounter;
+        this.attach(ws);
+        previous?.close();
+        for (const payload of this.outbox.splice(0)) {
+            this.transmit(payload);
+        }
     }
 
     get label() {
@@ -244,7 +294,9 @@ class DebugMiniApp implements MiniApp {
     close() {
         if (this.closed) return;
         this.closed = true;
-        this.ws.close();
+        clearTimeout(this.leaving);
+        this.ws?.close();
+        this.ws = undefined;
         for (const command of this.pending.values()) {
             command.reject(disconnected());
         }
@@ -258,7 +310,7 @@ class DebugMiniApp implements MiniApp {
     // older runtimes may not let us create sessions: fall back to the root
     // session for all clients, as it has always been
     private share(reason: unknown) {
-        if (this.isolated && !this.closed) {
+        if (this.isolated && this.attached && !this.closed) {
             this.isolated = false;
             this.logger.error(
                 `[miniapp] ${this.label} clients will share one CDP session: ${reason}`,
@@ -267,6 +319,10 @@ class DebugMiniApp implements MiniApp {
     }
 
     private transmit(payload: string) {
+        if (this.ws === undefined) {
+            this.outbox.push(payload);
+            return;
+        }
         // encode CDP and send to miniapp
         // wrapDebugMessageData(data, category, compressAlgo)
         const rawPayload = {
@@ -409,18 +465,26 @@ const start_debug_server = (options: CliOptions, logger: Logger): DebugServer =>
     let miniappCounter = 0;
 
     wss.on("connection", async (ws: WebSocket) => {
-        const miniapp = new DebugMiniApp(String(++miniappCounter), ws, logger);
+        const miniapp = new DebugMiniApp(String(miniappCounter + 1), ws, logger);
         await miniapp.identify();
-        if (miniapp.closed) {
+        if (!miniapp.attached) {
+            miniapp.close();
             return;
         }
 
-        // a miniapp that connects again replaces its previous connection
-        miniapps
-            .filter((other) => other.target.targetId === miniapp.target.targetId)
-            .filter((other) => other.target.targetId !== "")
-            .forEach((other) => other.close());
+        // a new connection of a miniapp we have: it goes on, and so do its
+        // clients
+        const known = miniapps.find(
+            (other) =>
+                other.target.targetId !== "" &&
+                other.target.targetId === miniapp.target.targetId,
+        );
+        if (known !== undefined) {
+            known.resume(miniapp);
+            return;
+        }
 
+        miniappCounter++;
         miniapps.push(miniapp);
         miniapp.onClose(() => {
             miniapps.splice(miniapps.indexOf(miniapp), 1);
