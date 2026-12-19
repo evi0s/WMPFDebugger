@@ -1,0 +1,7 @@
+{
+    "Version": 26281,
+    "LoadStartHookOffset": "0x9012B00",
+    "CDPFilterHookOffset": "0xDC3BB80",
+    "CastToJsonHookOffset": "0xDC323A0",
+    "SceneOffsets": [56, 1528, 8, 1464, 16, 456]
+}
