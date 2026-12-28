@@ -1,0 +1,21 @@
+{
+    "Version": 26772,
+    "LoadStartHookOffset": "0x30CD050",
+    "CDPFilterHookOffset": "0x3D6A9A0",
+    "CastToJsonHookOffset": "0xCBFE420",
+    "MiniAppConfigStructOffsets": {
+        "LaunchConfigOffsets": [
+            64,
+            928,
+            8
+        ],
+        "RemoteDebugConfigOffsets": [
+            856,
+            16
+        ],
+        "SceneOffset": 80,
+        "RemoteDebugModeOffset": 212,
+        "ScenePointerOffset": 456,
+        "WebSocketURLPointerOffset": 600
+    }
+}
