@@ -28,7 +28,12 @@ const main = async () => {
     let attaching: Promise<WmpfSession> | undefined;
     let users = 0;
     let lastUse = 0;
+    // set when the last miniapp or CDP client disconnects, so release waits
+    // a full idle period after that moment instead of the next timer tick
+    let lastDisconnectAt = 0;
+    let prevClients = 0;
     let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let clientWatch: ReturnType<typeof setInterval> | undefined;
     let gate: Promise<void> = Promise.resolve();
 
     const enqueue = (fn: () => Promise<void>) => {
@@ -42,7 +47,7 @@ const main = async () => {
 
     const clients = () => debugServer.connectionCount() + proxy.connectionCount();
 
-    const scheduleIdle = () => {
+    const scheduleIdle = (delay = IDLE_RELEASE_MS) => {
         if (!lazyAttach) {
             return;
         }
@@ -52,7 +57,7 @@ const main = async () => {
         idleTimer = setTimeout(() => {
             idleTimer = undefined;
             void releaseIfIdle();
-        }, IDLE_RELEASE_MS);
+        }, delay);
         idleTimer.unref();
     };
 
@@ -61,6 +66,31 @@ const main = async () => {
         if (lazyAttach && (debugServer.isListening() || proxy.isListening())) {
             scheduleIdle();
         }
+    };
+
+    const stopClientWatch = () => {
+        if (clientWatch !== undefined) {
+            clearInterval(clientWatch);
+            clientWatch = undefined;
+        }
+        prevClients = 0;
+    };
+
+    // Notice the moment the last client leaves, then wait a full idle period.
+    const armClientWatch = () => {
+        if (!lazyAttach || clientWatch !== undefined) {
+            return;
+        }
+        prevClients = clients();
+        clientWatch = setInterval(() => {
+            const connected = clients();
+            if (prevClients > 0 && connected === 0) {
+                lastDisconnectAt = Date.now();
+                scheduleIdle();
+            }
+            prevClients = connected;
+        }, 1000);
+        clientWatch.unref();
     };
 
     const detachWmpf = async (target: WmpfSession) => {
@@ -81,6 +111,7 @@ const main = async () => {
             debugServer.close();
             throw error;
         }
+        armClientWatch();
     };
 
     const releaseServers = async () => {
@@ -89,6 +120,7 @@ const main = async () => {
             activeWmpf = undefined;
             await detachWmpf(current);
         }
+        stopClientWatch();
         proxy.close();
         debugServer.close();
         logger.info(
@@ -104,13 +136,16 @@ const main = async () => {
             if (!debugServer.isListening() && !proxy.isListening()) {
                 return;
             }
+            const connected = clients();
+            const quietSince = Math.max(lastUse, lastDisconnectAt);
+            const remain = IDLE_RELEASE_MS - (Date.now() - quietSince);
             if (
                 users > 0 ||
                 attaching !== undefined ||
-                clients() > 0 ||
-                Date.now() - lastUse < IDLE_RELEASE_MS
+                connected > 0 ||
+                remain > 0
             ) {
-                scheduleIdle();
+                scheduleIdle(connected > 0 ? IDLE_RELEASE_MS : Math.max(remain, 1000));
                 return;
             }
             await releaseServers();
@@ -198,6 +233,7 @@ const main = async () => {
         if (idleTimer !== undefined) {
             clearTimeout(idleTimer);
         }
+        stopClientWatch();
         logger.info("[server] shutting down...");
         await pluginHost.teardown();
         debugServer.close();
