@@ -64,6 +64,9 @@ const validate_plugin = (plugin: Plugin, specifier: string) => {
                 `this debugger provides plugin API ${API_VERSION}`,
         );
     }
+    if (plugin.lazyAttach !== undefined && typeof plugin.lazyAttach !== "boolean") {
+        fail("lazyAttach is not a boolean");
+    }
     for (const hook of ["setup", "onMiniAppConnected", "teardown"] as const) {
         if (plugin[hook] !== undefined && typeof plugin[hook] !== "function") {
             fail(`${hook} is not a function`);
@@ -108,9 +111,11 @@ const start_plugins = async (
     plugins: Plugin[],
     options: CliOptions,
     logger: Logger,
-    wmpf: PluginContext["wmpf"],
+    wmpf: PluginContext["wmpf"] | (() => PluginContext["wmpf"]),
     debugServer: DebugServer,
+    ensureAttached?: PluginContext["ensureAttached"],
 ): Promise<PluginHost> => {
+    const getWmpf = typeof wmpf === "function" ? wmpf : () => wmpf;
     for (const plugin of plugins) {
         const prefix = `[plugin:${plugin.name}]`;
         const context: PluginContext = {
@@ -126,7 +131,10 @@ const start_plugins = async (
                 error: (...messages) => logger.error(prefix, ...messages),
                 debug: (...messages) => logger.main_debug(prefix, ...messages),
             },
-            wmpf,
+            get wmpf() {
+                return getWmpf();
+            },
+            ...(ensureAttached !== undefined ? { ensureAttached } : {}),
             get miniapps() {
                 return [...debugServer.miniapps];
             },
