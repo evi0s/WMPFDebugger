@@ -11,7 +11,13 @@ export type HookConfig = {
         LaunchConfigOffsets: number[];
         RemoteDebugConfigOffsets: number[];
         SceneOffset: number;
-        WebSocketURLStringOffset: number;
+        // older layout: inline libc++ std::string
+        WebSocketURLStringOffset?: number;
+        // WMPF >= 26772: remoteDebugConfig + ScenePointerOffset points to the
+        // scene object (null means the shared default scene object)
+        ScenePointerOffset?: number;
+        // WMPF >= 26772: tagged pointer to a libc++ std::string
+        WebSocketURLPointerOffset?: number;
         RemoteDebugModeOffset: number;
     };
     AppletStructOffsets?: {

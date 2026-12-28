@@ -29,7 +29,8 @@ const sceneNumberArray = [
 
 const patchScene = (miniappScenePtr: NativePointer) => {
     const scene = miniappScenePtr.readInt();
-    if (!sceneNumberArray.includes(scene)) {
+    // 1232 is the scene observed when opening a game miniapp on Windows 26791.
+    if (!sceneNumberArray.includes(scene) && scene !== 1232) {
         return false;
     }
 
@@ -93,6 +94,9 @@ const patchAppletConfig = (
     remoteDebugModePtr.writeInt(1);
 };
 
+// WMPF >= 26772 stores a tagged pointer to a libc++ std::string for the URL
+let websocketUrlStringPtr: NativePointer | null = null;
+
 const patchMiniAppConfig = (
     indexContainer: NativePointer,
     config: HookConfig,
@@ -124,16 +128,40 @@ const patchMiniAppConfig = (
         miniappLaunchConfigPtr,
         offsets.RemoteDebugConfigOffsets,
     );
-    if (!patchScene(remoteDebugConfigPtr.add(offsets.SceneOffset))) {
+    let miniappScenePtr = remoteDebugConfigPtr.add(offsets.SceneOffset);
+    if (offsets.ScenePointerOffset !== undefined) {
+        // WMPF >= 26772: the scene lives in a separate object; a null pointer
+        // means the shared default scene object, which must not be touched.
+        miniappScenePtr = remoteDebugConfigPtr
+            .add(offsets.ScenePointerOffset)
+            .readPointer();
+        if (miniappScenePtr.isNull()) {
+            return;
+        }
+        miniappScenePtr = miniappScenePtr.add(offsets.SceneOffset);
+    }
+    if (!patchScene(miniappScenePtr)) {
         return;
     }
 
     // setup the websocket back connection URL for new flue builds
     const websocketUrl = `ws://localhost:${options.debugPort}`;
-    writeStdString(
-        miniappLaunchConfigPtr.add(offsets.WebSocketURLStringOffset),
-        websocketUrl,
-    );
+    if (offsets.WebSocketURLStringOffset !== undefined) {
+        writeStdString(
+            miniappLaunchConfigPtr.add(offsets.WebSocketURLStringOffset),
+            websocketUrl,
+        );
+    } else if (offsets.WebSocketURLPointerOffset !== undefined) {
+        // WMPF >= 26772: tagged pointer to a libc++ std::string. Unset fields
+        // share a global default string, so point it at a hook-owned one.
+        if (websocketUrlStringPtr === null) {
+            websocketUrlStringPtr = Memory.alloc(0x18);
+            writeStdStringShort(websocketUrlStringPtr, websocketUrl);
+        }
+        miniappLaunchConfigPtr
+            .add(offsets.WebSocketURLPointerOffset)
+            .writePointer(websocketUrlStringPtr);
+    }
     send(`[hook] websocket url -> ${websocketUrl}`);
 
     const remoteDebugModePtr = remoteDebugConfigPtr.add(
