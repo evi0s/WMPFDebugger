@@ -428,84 +428,146 @@ class DebugMiniApp implements MiniApp {
     }
 }
 
-// a server that cannot have its port: say so, instead of a stack trace
+// a server that cannot have its port: say so, instead of a stack trace.
+// eager startup exits; on-demand startup throws so the MCP process stays up.
+const listen_error = (port: number, error: NodeJS.ErrnoException): Error =>
+    new Error(
+        error.code === "EADDRINUSE"
+            ? `[server] port ${port} is in use: is another WMPFDebugger running?`
+            : `[server] cannot listen on port ${port}: ${error.message}`,
+    );
+
 const listen_failed = (
     logger: Logger,
     port: number,
     error: NodeJS.ErrnoException,
 ): never => {
-    logger.error(
-        error.code === "EADDRINUSE"
-            ? `[server] port ${port} is in use: is another WMPFDebugger running?`
-            : `[server] cannot listen on port ${port}: ${error.message}`,
-    );
+    const failure = listen_error(port, error);
+    logger.error(failure.message);
     process.exit(1);
 };
+
+type ListenFailure = "exit" | "throw";
 
 type DebugServer = {
     readonly miniapps: readonly MiniApp[];
     onMiniApp: (listener: (miniapp: MiniApp) => void) => Disposable;
+    isListening: () => boolean;
+    connectionCount: () => number;
+    listen: () => Promise<void>;
     close: () => void;
 };
 
-const start_debug_server = (options: CliOptions, logger: Logger): DebugServer => {
-    const wss = new WebSocketServer({ port: options.debugPort });
-    wss.on("listening", () => {
-        logger.info(
-            `[server] debug server running on ws://localhost:${options.debugPort}`,
-        );
-        logger.info(`[server] debug server waiting for miniapp to connect...`);
-    });
-    wss.on("error", (error) => listen_failed(logger, options.debugPort, error));
-
+const start_debug_server = (
+    options: CliOptions,
+    logger: Logger,
+    onFailure: ListenFailure = "exit",
+): DebugServer => {
     const miniapps: DebugMiniApp[] = [];
     const connected = new Emitter<MiniApp>((error) => {
         logger.error("[miniapp] listener error:", error);
     });
+    let wss: WebSocketServer | undefined;
+    let opening: Promise<void> | undefined;
     let miniappCounter = 0;
 
-    wss.on("connection", async (ws: WebSocket) => {
-        const miniapp = new DebugMiniApp(String(miniappCounter + 1), ws, logger);
-        await miniapp.identify();
-        if (!miniapp.attached) {
-            miniapp.close();
-            return;
-        }
+    const accept = (server: WebSocketServer) => {
+        server.on("connection", async (ws: WebSocket) => {
+            const miniapp = new DebugMiniApp(String(miniappCounter + 1), ws, logger);
+            await miniapp.identify();
+            if (!miniapp.attached) {
+                miniapp.close();
+                return;
+            }
 
-        // a new connection of a miniapp we have: it goes on, and so do its
-        // clients
-        const known = miniapps.find(
-            (other) =>
-                other.target.targetId !== "" &&
-                other.target.targetId === miniapp.target.targetId,
-        );
-        if (known !== undefined) {
-            known.resume(miniapp);
-            return;
-        }
+            // a new connection of a miniapp we have: it goes on, and so do its
+            // clients
+            const known = miniapps.find(
+                (other) =>
+                    other.target.targetId !== "" &&
+                    other.target.targetId === miniapp.target.targetId,
+            );
+            if (known !== undefined) {
+                known.resume(miniapp);
+                return;
+            }
 
-        miniappCounter++;
-        miniapps.push(miniapp);
-        miniapp.onClose(() => {
-            miniapps.splice(miniapps.indexOf(miniapp), 1);
-            logger.info(`[miniapp] ${miniapp.label} disconnected`);
+            miniappCounter++;
+            miniapps.push(miniapp);
+            miniapp.onClose(() => {
+                miniapps.splice(miniapps.indexOf(miniapp), 1);
+                logger.info(`[miniapp] ${miniapp.label} disconnected`);
+            });
+            logger.info(`[miniapp] ${miniapp.label} connected`);
+            logger.info(
+                `[miniapp] link: devtools://devtools/bundled/inspector.html` +
+                    `?ws=127.0.0.1:${options.cdpPort}/${miniapp.appId ?? miniapp.id}`,
+            );
+            connected.emit(miniapp);
         });
-        logger.info(`[miniapp] ${miniapp.label} connected`);
-        logger.info(
-            `[miniapp] link: devtools://devtools/bundled/inspector.html` +
-                `?ws=127.0.0.1:${options.cdpPort}/${miniapp.appId ?? miniapp.id}`,
-        );
-        connected.emit(miniapp);
-    });
+    };
+
+    const listen = (): Promise<void> => {
+        if (wss !== undefined) {
+            return Promise.resolve();
+        }
+        if (opening !== undefined) {
+            return opening;
+        }
+        opening = new Promise<void>((resolve, reject) => {
+            const server = new WebSocketServer({ port: options.debugPort });
+            const onError = (error: NodeJS.ErrnoException) => {
+                server.close();
+                opening = undefined;
+                const failure = listen_error(options.debugPort, error);
+                logger.error(failure.message);
+                if (onFailure === "exit") {
+                    process.exit(1);
+                }
+                reject(failure);
+            };
+            server.once("error", onError);
+            server.once("listening", () => {
+                server.off("error", onError);
+                server.on("error", (error) => {
+                    logger.error(
+                        `[server] debug server error: ${error.message}`,
+                    );
+                });
+                wss = server;
+                logger.info(
+                    `[server] debug server running on ws://localhost:${options.debugPort}`,
+                );
+                logger.info(
+                    `[server] debug server waiting for miniapp to connect...`,
+                );
+                resolve();
+            });
+            accept(server);
+        });
+        return opening;
+    };
 
     return {
         miniapps,
         onMiniApp: (listener) => connected.on(listener),
+        isListening: () => wss !== undefined,
+        connectionCount: () => wss?.clients.size ?? 0,
+        listen,
         close: () => {
-            wss.close();
+            const server = wss;
+            wss = undefined;
+            opening = undefined;
+            server?.close();
             [...miniapps].forEach((miniapp) => miniapp.close());
         },
     };
 };
 
-export { DebugServer, listen_failed, start_debug_server };
+export {
+    DebugServer,
+    ListenFailure,
+    listen_error,
+    listen_failed,
+    start_debug_server,
+};

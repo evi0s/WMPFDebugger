@@ -27,8 +27,15 @@ export interface Plugin {
     readonly options?: Readonly<Record<string, PluginOption>>;
 
     /**
+     * When true and all loaded plugins set this flag, the debugger defers
+     * attaching to WMPF until `context.ensureAttached()` is called.
+     */
+    readonly lazyAttach?: boolean;
+
+    /**
      * Called once, after the debugger has started: the debug server is
-     * listening and the hook script is injected into WMPF.
+     * listening and (unless lazy attach is active) the hook script is
+     * injected into WMPF.
      * Plugins are set up one after another, in load order. A plugin that
      * throws (or rejects) here aborts the startup.
      */
@@ -70,11 +77,20 @@ export interface PluginContext {
      */
     readonly logger: PluginLogger;
 
-    /** The WMPF process the debugger is attached to. */
+    /** The WMPF process the debugger is attached to (`0` while detached in lazy mode). */
     readonly wmpf: {
         readonly pid: number;
         readonly version: number;
     };
+
+    /**
+     * Attach to the WMPF process and install the hook script if not already
+     * attached. Concurrent calls share one attach attempt.
+     */
+    ensureAttached?(): Promise<{
+        readonly pid: number;
+        readonly version: number;
+    }>;
 
     /** The miniapps that are connected right now. */
     readonly miniapps: readonly MiniApp[];
